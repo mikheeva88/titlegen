@@ -1,0 +1,20 @@
+# Кэш Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Виртуальное окружение
+venv/
+.venv/
+
+# Настройки редакторов
+.vscode/
+.idea/
+
+# Результаты работы программы (видео и кадры)
+*.mp4
+output/
+
+# Системные файлы
+Thumbs.db
+.DS_Store
