@@ -1,0 +1,25 @@
+{
+  "name": "Видеолекция",
+  "style": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "bg_color": "#1F3A5F",
+    "text_color": "#FFFFFF",
+    "font_name": "Verdana",
+    "font_size": 70,
+    "bg_image": ""
+  },
+  "scenes": [
+    {
+      "text": "# Лекция 5\nАлгоритмы сортировки",
+      "effect": "fade",
+      "duration": 4.0
+    },
+    {
+      "text": "Преподаватель: А. В. Иванов",
+      "effect": "typewriter",
+      "duration": 3.0
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Заставка фильма",
+  "style": {
+    "width": 1280,
+    "height": 720,
+    "fps": 25,
+    "bg_color": "#000000",
+    "text_color": "#F2E6C9",
+    "font_name": "Georgia",
+    "font_size": 64,
+    "bg_image": ""
+  },
+  "scenes": [
+    {
+      "text": "Студия «Первый кадр»\nпредставляет",
+      "effect": "fade",
+      "duration": 3.0
+    },
+    {
+      "text": "# ДОРОГА ДОМОЙ",
+      "effect": "slide",
+      "duration": 4.0
+    },
+    {
+      "text": "Короткометражный фильм",
+      "effect": "typewriter",
+      "duration": 3.0
+    }
+  ]
+}
