@@ -1,5 +1,7 @@
 """Главное окно генератора титров (Tkinter)."""
 
+import queue
+import threading
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
@@ -9,6 +11,7 @@ from core.renderer import render_preview
 from core.scene import EFFECTS, FONTS, FPS_VALUES, RESOLUTIONS, Project, Scene
 from core.storage import StorageError, list_templates, load_project, save_project
 from core.video_writer import export_frame
+from core.video_writer import ExportCancelled, export_video
 
 PREVIEW_WIDTH = 480
 PREVIEW_HEIGHT = 270
@@ -24,6 +27,8 @@ class MainWindow:
         self.project = Project(scenes=[Scene("Мой первый титр", "fade", 3.0)])
         self.preview_image = None    # ссылка на картинку, иначе Tk её удалит
         self.playing = False
+        self.export_queue = queue.Queue()
+        self.cancel_export = False
 
         self.build_menu()
         self.build_scene_list()
@@ -140,6 +145,15 @@ class MainWindow:
         ttk.Button(controls, text="■ Стоп", command=self.stop).pack(side="left", padx=2)
         ttk.Button(controls, text="Сохранить кадр (PNG)",
                    command=self.save_frame).pack(side="left", padx=2)
+        export = ttk.Frame(frame)
+        export.pack(fill="x", pady=8, padx=4)
+        self.export_btn = ttk.Button(export, text="Экспорт в MP4", command=self.start_export)
+        self.export_btn.pack(side="left")
+        self.cancel_btn = ttk.Button(export, text="Отмена", state="disabled",
+                                     command=self.request_cancel)
+        self.cancel_btn.pack(side="left", padx=4)
+        self.progress = ttk.Progressbar(frame, maximum=100)
+        self.progress.pack(fill="x", padx=4)
         self.status = ttk.Label(frame, text="Готово")
         self.status.pack(anchor="w", padx=4, pady=4)
         self.root.columnconfigure(2, weight=1)
@@ -335,6 +349,70 @@ class MainWindow:
         if path:
             export_frame(self.project, self.time_var.get(), path)
             self.status.config(text=f"Кадр сохранён: {path}")
+
+    # ---------- экспорт видео (в отдельном потоке) ----------
+
+    def start_export(self):
+        errors = self.project.validate()
+        if errors:
+            messagebox.showerror("Нельзя экспортировать", "\n".join(errors))
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".mp4", filetypes=[("Видео MP4", "*.mp4")],
+            title="Сохранить видео")
+        if not path:
+            return
+        self.stop()
+        self.cancel_export = False
+        self.export_btn.config(state="disabled")
+        self.cancel_btn.config(state="normal")
+        self.progress["value"] = 0
+        self.status.config(text="Идёт экспорт...")
+        worker = threading.Thread(target=self.export_worker, args=(path,), daemon=True)
+        worker.start()
+        self.root.after(100, self.check_export_queue)
+
+    def export_worker(self, path):
+        """Работает в отдельном потоке, чтобы окно не зависало.
+
+        С окном напрямую не работает: отправляет сообщения в очередь.
+        """
+        def on_progress(done, total):
+            self.export_queue.put(("progress", done, total))
+        try:
+            export_video(self.project, path, progress=on_progress,
+                         is_cancelled=lambda: self.cancel_export)
+            self.export_queue.put(("done", path, None))
+        except ExportCancelled:
+            self.export_queue.put(("cancelled", None, None))
+        except Exception as error:   # покажем любую ошибку пользователю
+            self.export_queue.put(("error", str(error), None))
+
+    def check_export_queue(self):
+        finished = False
+        while not self.export_queue.empty():
+            kind, first, second = self.export_queue.get()
+            if kind == "progress":
+                self.progress["value"] = first * 100 / second
+                self.status.config(text=f"Экспорт: кадр {first} из {second}")
+            else:
+                finished = True
+                if kind == "done":
+                    self.status.config(text=f"Видео сохранено: {first}")
+                    messagebox.showinfo("Готово", f"Видео сохранено:\n{first}")
+                elif kind == "cancelled":
+                    self.status.config(text="Экспорт отменён")
+                else:
+                    self.status.config(text="Ошибка экспорта")
+                    messagebox.showerror("Ошибка экспорта", first)
+        if finished:
+            self.export_btn.config(state="normal")
+            self.cancel_btn.config(state="disabled")
+        else:
+            self.root.after(100, self.check_export_queue)
+
+    def request_cancel(self):
+        self.cancel_export = True
 
     # ---------- файлы проекта ----------
 
