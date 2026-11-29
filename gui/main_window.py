@@ -8,9 +8,11 @@ from PIL import ImageTk
 from core.renderer import render_preview
 from core.scene import EFFECTS, FONTS, FPS_VALUES, RESOLUTIONS, Project, Scene
 from core.storage import StorageError, list_templates, load_project, save_project
+from core.video_writer import export_frame
 
 PREVIEW_WIDTH = 480
 PREVIEW_HEIGHT = 270
+PREVIEW_FPS = 15
 EFFECT_BY_LABEL = {label: key for key, label in EFFECTS.items()}
 
 
@@ -21,6 +23,7 @@ class MainWindow:
         self.root.minsize(980, 620)
         self.project = Project(scenes=[Scene("Мой первый титр", "fade", 3.0)])
         self.preview_image = None    # ссылка на картинку, иначе Tk её удалит
+        self.playing = False
 
         self.build_menu()
         self.build_scene_list()
@@ -131,6 +134,12 @@ class MainWindow:
         self.time_scale.pack(fill="x", padx=4)
         self.time_label = ttk.Label(frame, text="0.0 / 0.0 с")
         self.time_label.pack()
+        controls = ttk.Frame(frame)
+        controls.pack(pady=4)
+        ttk.Button(controls, text="▶ Просмотр", command=self.play).pack(side="left", padx=2)
+        ttk.Button(controls, text="■ Стоп", command=self.stop).pack(side="left", padx=2)
+        ttk.Button(controls, text="Сохранить кадр (PNG)",
+                   command=self.save_frame).pack(side="left", padx=2)
         self.status = ttk.Label(frame, text="Готово")
         self.status.pack(anchor="w", padx=4, pady=4)
         self.root.columnconfigure(2, weight=1)
@@ -297,6 +306,35 @@ class MainWindow:
         self.canvas.create_image(PREVIEW_WIDTH // 2, PREVIEW_HEIGHT // 2,
                                  image=self.preview_image)
         self.time_label.config(text=f"{t:.1f} / {total:.1f} с")
+
+    def play(self):
+        if self.playing:
+            return
+        if self.time_var.get() >= self.project.total_duration() - 0.05:
+            self.time_var.set(0.0)
+        self.playing = True
+        self.play_step()
+
+    def play_step(self):
+        if not self.playing:
+            return
+        t = self.time_var.get() + 1 / PREVIEW_FPS
+        if t > self.project.total_duration():
+            self.playing = False
+            return
+        self.time_var.set(t)
+        self.update_preview()
+        self.root.after(int(1000 / PREVIEW_FPS), self.play_step)
+
+    def stop(self):
+        self.playing = False
+
+    def save_frame(self):
+        path = filedialog.asksaveasfilename(
+            defaultextension=".png", filetypes=[("PNG", "*.png")], title="Сохранить кадр")
+        if path:
+            export_frame(self.project, self.time_var.get(), path)
+            self.status.config(text=f"Кадр сохранён: {path}")
 
     # ---------- файлы проекта ----------
 
