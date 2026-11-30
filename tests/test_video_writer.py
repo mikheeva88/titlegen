@@ -8,7 +8,7 @@ from core.video_writer import ExportCancelled, export_video, frame_count
 
 
 def short_project():
-    return Project(style=Style(width=854, height=480, fps=24),
+    return Project(style=Style(width=848, height=480, fps=24),
                    scenes=[Scene("Тест", "fade", 1.0)])
 
 

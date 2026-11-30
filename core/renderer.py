@@ -42,6 +42,24 @@ def make_background(style):
     return Image.new("RGB", (style.width, style.height), style.bg_color)
 
 
+def wrap_line(draw, text, font, max_width):
+    """Переносит строку по словам, чтобы она помещалась в max_width."""
+    words = text.split()
+    if not words:
+        return [""]
+    lines = []
+    current = words[0]
+    for word in words[1:]:
+        candidate = current + " " + word
+        if draw.textlength(candidate, font=font) <= max_width:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    return lines
+
+
 def layout_text(text, style, draw):
     """Разбивает текст на строки и считает их размеры.
 
@@ -51,6 +69,7 @@ def layout_text(text, style, draw):
     """
     base_font = load_font(style.font_name, style.font_size)
     heading_font = load_font(style.font_name, int(style.font_size * HEADING_SCALE))
+    max_width = style.width * (1 - 2 * MARGIN)
     lines = []
     for raw in text.splitlines():
         is_heading = raw.startswith("#")
@@ -61,9 +80,10 @@ def layout_text(text, style, draw):
             lines.append({"text": "", "font": font, "width": 0,
                           "height": int(size * 0.6)})
             continue
-        width = int(draw.textlength(content, font=font))
-        lines.append({"text": content, "font": font, "width": width,
-                      "height": int(size * LINE_SPACING)})
+        for part in wrap_line(draw, content, font, max_width):
+            width = int(draw.textlength(part, font=font))
+            lines.append({"text": part, "font": font, "width": width,
+                          "height": int(size * LINE_SPACING)})
     return lines
 
 
