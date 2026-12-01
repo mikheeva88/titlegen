@@ -130,11 +130,18 @@ def apply_alpha(layer, alpha):
     return layer
 
 
-def render_frame(style, scene, t):
-    """Рисует кадр сцены scene в момент t (секунды от начала сцены)."""
-    frame = make_background(style).convert("RGBA")
+def render_frame(style, scene, t, transparent=False):
+    """Рисует кадр сцены scene в момент t (секунды от начала сцены).
+
+    transparent=True — без фона: кадр RGBA с прозрачностью (для MOV).
+    """
+    if transparent:
+        frame = Image.new("RGBA", (style.width, style.height), (0, 0, 0, 0))
+    else:
+        frame = make_background(style).convert("RGBA")
+    mode = "RGBA" if transparent else "RGB"
     if scene is None:
-        return frame.convert("RGB")
+        return frame.convert(mode)
     layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     lines = layout_text(scene.text, style, draw)
@@ -160,13 +167,23 @@ def render_frame(style, scene, t):
         draw_lines(layer, lines, top, style)
 
     layer = apply_alpha(layer, alpha)
-    return Image.alpha_composite(frame, layer).convert("RGB")
+    return Image.alpha_composite(frame, layer).convert(mode)
 
 
-def render_project_frame(project, t):
+def render_project_frame(project, t, transparent=False):
     """Кадр всего проекта в момент t (секунды от начала видео)."""
     scene, local_t = project.scene_at(t)
-    return render_frame(project.style, scene, local_t)
+    return render_frame(project.style, scene, local_t, transparent)
+
+
+def checkerboard(width, height, cell=12):
+    """Серая «шахматка» — так в редакторах принято показывать прозрачность."""
+    board = Image.new("RGB", (width, height), "#CCCCCC")
+    draw = ImageDraw.Draw(board)
+    for y in range(0, height, cell):
+        for x in range((y // cell) % 2 * cell, width, cell * 2):
+            draw.rectangle([x, y, x + cell - 1, y + cell - 1], fill="#999999")
+    return board
 
 
 def preview_style(style, max_width):
@@ -182,8 +199,15 @@ def preview_style(style, max_width):
     )
 
 
-def render_preview(project, t, max_width=480):
-    """Быстрый кадр для окна предпросмотра."""
+def render_preview(project, t, max_width=480, transparent=False):
+    """Быстрый кадр для окна предпросмотра.
+
+    При прозрачном фоне кадр показывается поверх «шахматки».
+    """
     scene, local_t = project.scene_at(t)
     small = preview_style(project.style, max_width)
-    return render_frame(small, scene, local_t)
+    frame = render_frame(small, scene, local_t, transparent)
+    if not transparent:
+        return frame
+    board = checkerboard(small.width, small.height).convert("RGBA")
+    return Image.alpha_composite(board, frame).convert("RGB")

@@ -34,3 +34,18 @@ def test_export_invalid_project(tmp_path):
 def test_export_cancel(tmp_path):
     with pytest.raises(ExportCancelled):
         export_video(short_project(), tmp_path / "c.mp4", is_cancelled=lambda: True)
+
+
+def test_export_transparent_mov(tmp_path):
+    """MOV с прозрачным фоном: кадров столько же, угол кадра прозрачный."""
+    path = tmp_path / "out.mov"
+    export_video(short_project(), path, transparent=True)
+    frames, seconds = imageio_ffmpeg.count_frames_and_secs(str(path))
+    assert frames == 24
+    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgba", bpp=4)
+    meta = next(reader)
+    width, height = meta["size"]
+    first = next(reader)                 # байты первого кадра RGBA
+    reader.close()
+    assert first[3] == 0                 # альфа левого верхнего пикселя = 0
+    assert len(first) == width * height * 4

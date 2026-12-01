@@ -49,3 +49,12 @@ def test_long_line_fits_frame():
     # три крайних столбца слева и справа должны остаться чёрными
     assert pixels[:, :3].max() == 0
     assert pixels[:, -3:].max() == 0
+
+
+def test_transparent_frame():
+    """Без фона: углы кадра прозрачные, текст — непрозрачный."""
+    image = render_frame(Style(), Scene(effect="none"), 1.0, transparent=True)
+    assert image.mode == "RGBA"
+    alpha = np.asarray(image.getchannel("A"))
+    assert alpha[0, 0] == 0
+    assert alpha.max() == 255

@@ -29,6 +29,7 @@ class MainWindow:
         self.playing = False
         self.export_queue = queue.Queue()
         self.cancel_export = False
+        self.transparent_var = tk.BooleanVar(value=False)
 
         self.build_menu()
         self.build_scene_list()
@@ -147,11 +148,13 @@ class MainWindow:
                    command=self.save_frame).pack(side="left", padx=2)
         export = ttk.Frame(frame)
         export.pack(fill="x", pady=8, padx=4)
-        self.export_btn = ttk.Button(export, text="Экспорт в MP4", command=self.start_export)
+        self.export_btn = ttk.Button(export, text="Экспорт видео", command=self.start_export)
         self.export_btn.pack(side="left")
         self.cancel_btn = ttk.Button(export, text="Отмена", state="disabled",
                                      command=self.request_cancel)
         self.cancel_btn.pack(side="left", padx=4)
+        ttk.Checkbutton(export, text="Прозрачный фон (MOV)", variable=self.transparent_var,
+                        command=self.update_preview).pack(side="left", padx=8)
         self.progress = ttk.Progressbar(frame, maximum=100)
         self.progress.pack(fill="x", padx=4)
         self.status = ttk.Label(frame, text="Готово")
@@ -310,7 +313,7 @@ class MainWindow:
         total = self.project.total_duration()
         t = min(self.time_var.get(), total)
         try:
-            image = render_preview(self.project, t, PREVIEW_WIDTH)
+            image = render_preview(self.project, t, PREVIEW_WIDTH, self.transparent_var.get())
         except OSError as error:
             self.status.config(text=f"Ошибка предпросмотра: {error}")
             return
@@ -347,7 +350,7 @@ class MainWindow:
         path = filedialog.asksaveasfilename(
             defaultextension=".png", filetypes=[("PNG", "*.png")], title="Сохранить кадр")
         if path:
-            export_frame(self.project, self.time_var.get(), path)
+            export_frame(self.project, self.time_var.get(), path, self.transparent_var.get())
             self.status.config(text=f"Кадр сохранён: {path}")
 
     # ---------- экспорт видео (в отдельном потоке) ----------
@@ -357,9 +360,13 @@ class MainWindow:
         if errors:
             messagebox.showerror("Нельзя экспортировать", "\n".join(errors))
             return
+        transparent = self.transparent_var.get()
+        if transparent:
+            extension, kind = ".mov", ("Видео MOV с прозрачностью", "*.mov")
+        else:
+            extension, kind = ".mp4", ("Видео MP4", "*.mp4")
         path = filedialog.asksaveasfilename(
-            defaultextension=".mp4", filetypes=[("Видео MP4", "*.mp4")],
-            title="Сохранить видео")
+            defaultextension=extension, filetypes=[kind], title="Сохранить видео")
         if not path:
             return
         self.stop()
@@ -368,11 +375,13 @@ class MainWindow:
         self.cancel_btn.config(state="normal")
         self.progress["value"] = 0
         self.status.config(text="Идёт экспорт...")
-        worker = threading.Thread(target=self.export_worker, args=(path,), daemon=True)
+        # значение галочки читаем здесь: из другого потока трогать окно нельзя
+        worker = threading.Thread(target=self.export_worker, args=(path, transparent),
+                                  daemon=True)
         worker.start()
         self.root.after(100, self.check_export_queue)
 
-    def export_worker(self, path):
+    def export_worker(self, path, transparent=False):
         """Работает в отдельном потоке, чтобы окно не зависало.
 
         С окном напрямую не работает: отправляет сообщения в очередь.
@@ -381,7 +390,7 @@ class MainWindow:
             self.export_queue.put(("progress", done, total))
         try:
             export_video(self.project, path, progress=on_progress,
-                         is_cancelled=lambda: self.cancel_export)
+                         is_cancelled=lambda: self.cancel_export, transparent=transparent)
             self.export_queue.put(("done", path, None))
         except ExportCancelled:
             self.export_queue.put(("cancelled", None, None))
