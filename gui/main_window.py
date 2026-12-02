@@ -9,6 +9,7 @@ from PIL import ImageTk
 
 from core.renderer import render_preview
 from core.scene import EFFECTS, FONTS, FPS_VALUES, RESOLUTIONS, Project, Scene
+from core.scene import POSITIONS, format_time
 from core.storage import StorageError, list_templates, load_project, save_project
 from core.video_writer import export_frame
 from core.video_writer import ExportCancelled, export_video
@@ -17,6 +18,7 @@ PREVIEW_WIDTH = 480
 PREVIEW_HEIGHT = 270
 PREVIEW_FPS = 15
 EFFECT_BY_LABEL = {label: key for key, label in EFFECTS.items()}
+POSITION_BY_LABEL = {label: key for key, label in POSITIONS.items()}
 
 
 class MainWindow:
@@ -62,7 +64,7 @@ class MainWindow:
     def build_scene_list(self):
         frame = ttk.LabelFrame(self.root, text="Сцены (по порядку)")
         frame.grid(row=0, column=0, rowspan=2, sticky="nsew", padx=6, pady=6)
-        self.scene_list = tk.Listbox(frame, width=34, height=18, exportselection=False)
+        self.scene_list = tk.Listbox(frame, width=42, height=18, exportselection=False)
         self.scene_list.pack(fill="both", expand=True, padx=4, pady=4)
         self.scene_list.bind("<<ListboxSelect>>", lambda e: self.on_select_scene())
         buttons = ttk.Frame(frame)
@@ -90,8 +92,12 @@ class MainWindow:
         ttk.Spinbox(frame, from_=0.5, to=120, increment=0.5,
                     textvariable=self.duration_var, width=8).grid(
             row=3, column=1, sticky="w", padx=4, pady=2)
+        ttk.Label(frame, text="Положение:").grid(row=4, column=0, sticky="w", padx=4)
+        self.position_var = tk.StringVar()
+        ttk.Combobox(frame, textvariable=self.position_var, state="readonly",
+                     values=list(POSITIONS.values())).grid(row=4, column=1, sticky="ew", padx=4)
         ttk.Button(frame, text="Применить к сцене", command=self.apply_scene).grid(
-            row=4, column=0, columnspan=2, pady=6)
+            row=5, column=0, columnspan=2, pady=6)
 
     def build_style_panel(self):
         frame = ttk.LabelFrame(self.root, text="Оформление видео")
@@ -179,8 +185,11 @@ class MainWindow:
 
     def refresh_scene_list(self, select=None):
         self.scene_list.delete(0, "end")
-        for number, scene in enumerate(self.project.scenes, start=1):
-            self.scene_list.insert("end", f"{number}. {scene.title()}")
+        # в списке видно, с какой по какую секунду идёт каждая сцена
+        starts = self.project.scene_starts()
+        for number, (scene, start) in enumerate(zip(self.project.scenes, starts), start=1):
+            period = f"{format_time(start)}–{format_time(start + scene.duration)}"
+            self.scene_list.insert("end", f"{number}. [{period}] {scene.title()}")
         if select is not None and self.project.scenes:
             select = max(0, min(select, len(self.project.scenes) - 1))
             self.scene_list.selection_set(select)
@@ -201,6 +210,7 @@ class MainWindow:
         self.text_box.insert("1.0", scene.text)
         self.effect_var.set(EFFECTS[scene.effect])
         self.duration_var.set(scene.duration)
+        self.position_var.set(POSITIONS[scene.position])
         # перематываем предпросмотр на середину выбранной сцены
         start = sum(s.duration for s in self.project.scenes[:index])
         self.time_var.set(start + scene.duration / 2)
@@ -247,6 +257,7 @@ class MainWindow:
             text=self.text_box.get("1.0", "end").rstrip("\n"),
             effect=EFFECT_BY_LABEL.get(self.effect_var.get(), "fade"),
             duration=duration,
+            position=POSITION_BY_LABEL.get(self.position_var.get(), "center"),
         )
         errors = scene.validate()
         if errors:
