@@ -10,6 +10,7 @@ from core import effects
 from core.scene import FONTS
 
 LINE_SPACING = 1.25      # межстрочный интервал
+BOTTOM_MARGIN = 0.08     # отступ снизу для положения «Внизу» (доля высоты)
 HEADING_SCALE = 1.3      # во сколько раз заголовок (строка с #) крупнее
 MARGIN = 0.05            # поля по краям кадра (доля ширины)
 # Запасные шрифты с кириллицей, если шрифта Windows нет (Linux, macOS)
@@ -142,11 +143,16 @@ def render_frame(style, scene, t, transparent=False):
     mode = "RGBA" if transparent else "RGB"
     if scene is None:
         return frame.convert(mode)
+    if scene.effect == "pause":
+        return frame.convert(mode)       # пауза: только фон (или пустота)
     layer = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     lines = layout_text(scene.text, style, draw)
     block_height = text_height(lines)
-    top = (style.height - block_height) // 2
+    if scene.position == "bottom":
+        top = style.height - block_height - int(style.height * BOTTOM_MARGIN)
+    else:
+        top = (style.height - block_height) // 2
     alpha = 1.0
 
     if scene.effect == "fade":

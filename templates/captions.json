@@ -1,0 +1,39 @@
+{
+  "name": "Подписи поверх видео",
+  "style": {
+    "width": 1280,
+    "height": 720,
+    "fps": 25,
+    "bg_color": "#000000",
+    "text_color": "#FFFFFF",
+    "font_name": "Arial",
+    "font_size": 44,
+    "bg_image": ""
+  },
+  "scenes": [
+    {
+      "text": "",
+      "effect": "pause",
+      "duration": 2.0,
+      "position": "center"
+    },
+    {
+      "text": "# Анастасия Михеева\nавтор проекта",
+      "effect": "fade",
+      "duration": 4.0,
+      "position": "bottom"
+    },
+    {
+      "text": "",
+      "effect": "pause",
+      "duration": 3.0,
+      "position": "center"
+    },
+    {
+      "text": "Москва, 2026",
+      "effect": "typewriter",
+      "duration": 3.0,
+      "position": "bottom"
+    }
+  ]
+}

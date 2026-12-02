@@ -10,6 +10,13 @@ EFFECTS = {
     "typewriter": "Печатная машинка",
     "slide": "Выезд снизу",
     "scroll": "Бегущие титры",
+    "pause": "Пауза (пусто)",
+}
+
+# Положение текста в кадре: внутреннее имя -> название для интерфейса
+POSITIONS = {
+    "center": "По центру",
+    "bottom": "Внизу",
 }
 
 # Доступные разрешения видео
@@ -42,12 +49,15 @@ class Scene:
     text: str = "Новый титр"
     effect: str = "fade"
     duration: float = 3.0
+    position: str = "center"
 
     def validate(self):
         """Возвращает список ошибок (пустой, если всё верно)."""
         errors = []
-        if not self.text.strip():
+        if not self.text.strip() and self.effect != "pause":
             errors.append("Текст титра не может быть пустым")
+        if self.position not in POSITIONS:
+            errors.append(f"Неизвестное положение текста: {self.position}")
         if self.effect not in EFFECTS:
             errors.append(f"Неизвестный эффект: {self.effect}")
         if not (MIN_DURATION <= self.duration <= MAX_DURATION):
@@ -57,6 +67,8 @@ class Scene:
 
     def title(self):
         """Короткая подпись сцены для списка в окне."""
+        if self.effect == "pause":
+            return "Пауза"
         first_line = self.text.strip().splitlines()[0] if self.text.strip() else "(пусто)"
         first_line = first_line.lstrip("#").strip()
         if len(first_line) > 25:
@@ -99,6 +111,15 @@ class Project:
     def total_duration(self):
         return sum(scene.duration for scene in self.scenes)
 
+    def scene_starts(self):
+        """Время начала каждой сцены в секундах: [0, d1, d1 + d2, ...]."""
+        starts = []
+        start = 0.0
+        for scene in self.scenes:
+            starts.append(start)
+            start += scene.duration
+        return starts
+
     def scene_at(self, t):
         """Находит сцену, которая идёт в момент t.
 
@@ -135,3 +156,12 @@ class Project:
         style = Style(**data.get("style", {}))
         scenes = [Scene(**item) for item in data.get("scenes", [])]
         return cls(style=style, scenes=scenes)
+
+
+def format_time(seconds):
+    """Время для списка сцен: 65 -> «1:05», 2.5 -> «0:02.5»."""
+    minutes = int(seconds // 60)
+    rest = seconds - minutes * 60
+    if abs(rest - round(rest)) < 0.05:
+        return f"{minutes}:{int(round(rest)):02d}"
+    return f"{minutes}:{rest:04.1f}"

@@ -37,3 +37,20 @@ def test_dict_round_trip():
     project = Project(scenes=[Scene("Привет", "scroll", 4)])
     copy = Project.from_dict(project.to_dict())
     assert copy == project
+
+
+def test_pause_can_be_empty():
+    assert Scene(text="", effect="pause").validate() == []
+    assert Scene(text="", effect="fade").validate()
+
+
+def test_bad_position():
+    assert Scene(position="left").validate()
+
+
+def test_scene_starts_and_format():
+    from core.scene import format_time
+    project = Project(scenes=[Scene(duration=2), Scene(duration=4), Scene(duration=65)])
+    assert project.scene_starts() == [0, 2, 6]
+    assert format_time(65) == "1:05"
+    assert format_time(2.5) == "0:02.5"

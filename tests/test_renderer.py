@@ -58,3 +58,15 @@ def test_transparent_frame():
     alpha = np.asarray(image.getchannel("A"))
     assert alpha[0, 0] == 0
     assert alpha.max() == 255
+
+
+def test_pause_frame_is_empty():
+    image = render_frame(Style(), Scene(text="", effect="pause"), 1.0, transparent=True)
+    assert np.asarray(image.getchannel("A")).max() == 0
+
+
+def test_bottom_position():
+    """Текст «Внизу» находится в нижней четверти кадра."""
+    image = render_frame(Style(), Scene(text="Подпись", effect="none", position="bottom"), 1.0)
+    rows = np.where(np.asarray(image.convert("L")).max(axis=1) > 128)[0]
+    assert rows.min() > 720 * 0.75
