@@ -43,6 +43,20 @@ MAX_DURATION = 120.0
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
+def type_errors(obj, text_fields, number_fields):
+    """Проверяет типы полей до их обработки и называет неверное поле."""
+    errors = []
+    for name in text_fields:
+        if not isinstance(getattr(obj, name), str):
+            errors.append(f"Поле {name} должно быть строкой")
+    for name in number_fields:
+        value = getattr(obj, name)
+        # bool в Python — тоже int, поэтому отсекаем его отдельно
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            errors.append(f"Поле {name} должно быть числом")
+    return errors
+
+
 @dataclass
 class Scene:
     """Один титр: текст, эффект и длительность в секундах."""
@@ -53,7 +67,9 @@ class Scene:
 
     def validate(self):
         """Возвращает список ошибок (пустой, если всё верно)."""
-        errors = []
+        errors = type_errors(self, ("text", "effect", "position"), ("duration",))
+        if errors:
+            return errors
         if not self.text.strip() and self.effect != "pause":
             errors.append("Текст титра не может быть пустым")
         if self.position not in POSITIONS:
@@ -89,7 +105,10 @@ class Style:
     bg_image: str = ""          # путь к картинке фона (необязательно)
 
     def validate(self):
-        errors = []
+        errors = type_errors(self, ("bg_color", "text_color", "font_name", "bg_image"),
+                             ("width", "height", "fps", "font_size"))
+        if errors:
+            return errors
         if (self.width, self.height) not in RESOLUTIONS.values():
             errors.append(f"Неподдерживаемое разрешение {self.width}x{self.height}")
         if self.fps not in FPS_VALUES:

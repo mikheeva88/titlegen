@@ -38,3 +38,10 @@ def test_templates_load():
     assert len(templates) >= 3
     for path in templates.values():
         load_project(path)
+
+
+def test_null_text_names_field(tmp_path):
+    path = tmp_path / "null_text.json"
+    path.write_text('{"scenes": [{"text": null}]}', encoding="utf-8")
+    with pytest.raises(StorageError, match="Поле text"):
+        load_project(path)

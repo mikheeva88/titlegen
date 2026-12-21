@@ -54,3 +54,8 @@ def test_scene_starts_and_format():
     assert project.scene_starts() == [0, 2, 6]
     assert format_time(65) == "1:05"
     assert format_time(2.5) == "0:02.5"
+
+
+def test_wrong_field_types_are_reported():
+    assert "Поле duration" in Scene(duration="5").validate()[0]
+    assert "Поле bg_color" in Style(bg_color=None).validate()[0]
