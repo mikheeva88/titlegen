@@ -40,7 +40,7 @@ FFmpeg отдельно ставить не нужно: пакет `imageio-ffmp
 ## Установка и запуск
 
 ```bash
-git clone https://github.com/<логин>/titlegen.git
+git clone https://github.com/mikheeva88/titlegen.git
 cd titlegen
 python -m venv venv
 venv\Scripts\activate        # в Linux/macOS: source venv/bin/activate
